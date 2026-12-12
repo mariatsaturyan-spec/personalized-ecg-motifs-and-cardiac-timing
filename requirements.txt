@@ -1,0 +1,10 @@
+numpy
+pandas
+scipy>=1.15
+scikit-learn
+matplotlib
+ipython
+threadpoolctl
+neurokit2
+stumpy
+wfdb
