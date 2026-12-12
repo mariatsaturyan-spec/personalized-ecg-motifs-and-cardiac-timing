@@ -1,0 +1,317 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{float,graphicx,amsmath,booktabs,cite,url}
+\usepackage[hidelinks]{hyperref}
+\begin{document}
+\setlength{\intextsep}{7pt plus 1pt minus 1pt}
+
+\title{Evaluating the Contribution of Personalized ECG Motifs Beyond Cardiac Timing Features for Stress Detection}
+
+\author{\IEEEauthorblockN{Maria Tsaturyan, Sachin Kumar}\IEEEauthorblockA{Zaven P. and Sonia Akian College of Science and Engineering\\American University of Armenia, Yerevan, Armenia\\
+maria\_tsaturyan@edu.aua.am, s.kumar@aua.am}}
+\maketitle
+
+
+\begin{abstract}
+We investigated whether recurring patterns in a person's electrocardiogram (ECG) provide additional information for stress detection beyond heart rate and beat-to-beat variability. Using the Matrix Profile, we extracted five personalized motifs from the baseline ECG of each of the 15 WESAD participants. Participant-specific classifiers were evaluated retrospectively on held-out 30-second windows from the same recording session. Under fixed classifier settings, heart rate and the logarithm of the root mean square of successive RR interval differences (log-RMSSD) achieved a mean stress-class F1 score of 0.880, which increased to 0.907 after adding sliding-motif distance. F1 improved for eight participants, declined for three, and remained unchanged for four. Adding R-peak-aligned motif distances to the timing features increased the mean area under the receiver operating characteristic curve (AUROC) from 0.966 to 0.979. However, the paired 95\% confidence intervals for both gains included zero. Contaminating only the motif reference at a signal-to-noise ratio of 0 dB reduced mean F1 from 0.907 to 0.815. Cross-dataset evaluation on the SWELL-KW time-pressure task yielded a mean AUROC of 0.428 using the WESAD-trained model. Overall, cardiac timing features accounted for much of the observed predictive performance, while the additional benefit of personalized ECG motifs varied across participants and remained statistically inconclusive.
+\end{abstract}
+\begin{IEEEkeywords}
+Electrocardiogram, Matrix Profile, motif discovery,
+heart rate variability, stress detection, personalized classification.
+\end{IEEEkeywords}
+
+\section{Introduction and Background}
+
+Electrocardiogram (ECG) signals are commonly used for stress detection because changes in cardiac activity can be associated with physiological responses to stress. While heart rate and heart rate variability (HRV) are widely used for this purpose, recurring patterns in ECG signals may also contain useful information. An important question is whether these patterns
+provide additional information when conventional cardiac timing features are already available.
+
+This study builds on the work of Balyan and Kumar~\cite{balyan2026}, who investigated stress detection using motif-based anomaly analysis. Their method used the Matrix Profile to extract five recurring patterns, or motifs, from each participant's baseline ECG. Subsequent ECG segments received higher anomaly scores when they differed from these motifs. The authors reported a mean F1 score of 0.646 for the motif-based method and 0.685 after including HRV features~\cite[Table~III]{balyan2026}. However, the performance varied considerably across participants.
+
+In the original WESAD benchmark, Schmidt et al.~\cite{schmidt2018} reported a binary classification accuracy of 85.44\% using chest ECG alone and 93.12\% using the combined chest physiological signals. Their leave-one-subject-out evaluation grouped amusement and baseline as non-stress conditions. On SWELL-KW, Koldijk et al.~\cite{koldijk2018} distinguished neutral from stressful working conditions with an accuracy of 90\% using a multimodal support vector machine. Posture and facial expression provided
+the most useful information. Prajod and Andr\'e~\cite{prajod2022} evaluated ECG-based stress detection models on both datasets.
+Deep learning models performed better within each dataset, whereas models using HRV features performed better when trained on one dataset and evaluated on the other.
+
+While examining the WESAD recordings, we observed that ECG segments recorded during stress could still resemble a participant's baseline motifs. Changes in the spacing between heartbeats could also affect motif distances, since a fixed-length ECG segment may contain parts of more than one heartbeat.
+Therefore, motif distances may reflect changes in cardiac timing as well as differences in ECG waveform morphology.
+This motivated us to investigate whether personalized ECG motifs provide additional predictive information beyond heart rate and beat-to-beat variability.
+
+In this study, we used heart rate and log-RMSSD as reference features and compared them with motif distances, both separately and in combination. All feature sets were evaluated using fixed classifier settings on the same held-out 30-second windows. We also compared sliding ECG motifs with R-peak-aligned motifs and examined how their contribution varied across participants.
+Further experiments investigated the effect of noise in the
+reference ECG, the usefulness of signal-quality-based strategies,
+and the generalizability of the model from WESAD to SWELL-KW.
+
+As an additional exploratory analysis, we applied Fast Low-cost Unipotent Semantic Segmentation (FLUSS)~\cite{gharghabi2017} to examine whether changes identified in ECG recordings corresponded to the transitions between
+experimental conditions.
+
+\section{Methodology}
+
+\subsection{WESAD Dataset and Evaluation Protocol}
+
+
+The primary analysis used chest ECG recordings sampled at 700 Hz from all 15 participants in WESAD~\cite{schmidt2018}. The binary classification task compared seated baseline activity with the Trier Social Stress Test, which involves public speaking and mental arithmetic under social evaluation~\cite{schmidt2018}. The labels correspond to experimental activities rather than direct measurements of stress. Meditation and amusement were retained for separate reference and boundary analyses. The first five minutes of each participant's baseline ECG were used to construct the motif reference. For the retrospective evaluation, the next three minutes of baseline and the first three minutes of stress were used for model calibration, with windows extracted separately from each condition. Each prediction was based on a 30-second ECG window. During calibration, windows were extracted at ten-second intervals (0--30, 10--40, \ldots, 150--180 seconds), resulting in an overlap of 20 seconds between consecutive windows. This produced 32 calibration windows per participant, 16 from each condition, and a total of 480 calibration windows across the 15 participants. For testing, consecutive, non-overlapping 30-second windows were extracted from minute eight to the end of the baseline recording. These windows were recorded before the stress calibration period. Within the same stress episode, testing began immediately after the first three minutes and continued until the end of the task using non-overlapping windows. The longer duration of the baseline recordings resulted in 341 baseline and 236 stress test windows. Although the calibration and test windows did not share raw ECG samples, they were obtained from the same recording session. The evaluation therefore reflects retrospective, supervised, participant-specific classification rather than generalization to unseen participants or different recording sessions.
+
+\subsection{SWELL-KW Dataset}
+
+The SWELL-KW dataset contains recordings from 25 participants performing office tasks under neutral conditions, interruptions, and time pressure~\cite{koldijk2014}. Unlike the seated baseline in WESAD, participants in the neutral condition were already engaged in office work. The primary comparison was between neutral work and work under time pressure. The Mobi ECG recordings were matched to the labeled work intervals by participant, recording block, and time. Twenty-two participants had usable windows in both conditions, providing a total of 2,417 windows. For the comparison between neutral work and interruptions, 24 participants contributed 2,946 windows. Each window was assigned the label of the corresponding work condition.
+
+\subsection{ECG Processing and Baseline Motif Extraction}
+
+The continuous ECG was filtered using a third-order Butterworth band-pass filter with cutoff frequencies of 0.5 and 45 Hz. The signal was then standardized using the mean and standard deviation of the participant's five-minute reference ECG. The SWELL-KW ECG recordings were resampled from 2,048 to 700 Hz to maintain consistency with the feature extraction procedure used for WESAD. At this sampling frequency, each 30-second window contained 21,000 samples. To identify recurring patterns, we searched for the closest match of each 1.5-second ECG segment within the same five-minute reference recording. The search excluded the segment itself and nearby segments to avoid trivial matches caused by small temporal shifts. This procedure corresponds to a Matrix Profile \emph{self-join}, which provides the nearest-neighbor distance for subsequences within the same time series~\cite{yeh2016}.
+
+The segments were ranked according to their nearest-neighbor distances, starting with the smallest distance. We selected the first five segments whose starting positions were separated from one another by more than one segment length. Each selected motif contained 1,050 samples. For an ECG segment $q$ and a motif $M_j$, both of length $m$, the normalized Euclidean distance was calculated as
+
+\[
+d(q,M_j)=\frac{\|z(q)-z(M_j)\|_2}{\sqrt{m}}.
+\]
+
+Here, $z(\cdot)$ denotes the standardization of each individual segment or motif by subtracting its mean and dividing by its standard deviation. Dividing the Euclidean distance by $\sqrt{m}$ expresses the distance on a per-sample root mean square scale. This local normalization allows waveforms with different offsets and amplitudes to be compared based on their shape. At each eligible starting position within a calibration or test window, the minimum distance to the five baseline motifs was retained. The resulting distance series was smoothed over three seconds and averaged to obtain a single feature for each window. We also constructed a reference template by averaging the five motif waveforms sample by sample. The distance between each ECG segment and this template was used to obtain an additional feature for the model described in Section~III.B. In a separate experiment, ECG segments were aligned to the R peaks before identifying recurring patterns. Each segment extended from 0.25 seconds before the R peak to 0.45 seconds after it. The resulting 0.70-second segments placed the R peak at the same relative position in each comparison. This alignment reduces differences caused by shifts in R-peak location, although the resulting distances may still be influenced by cardiac timing.
+
+\subsection{Heart Rate and Beat-to-Beat Variability}
+R peaks were detected in the continuous ECG using NeuroKit2~\cite{neurokit}. The detected peak sequence was corrected using its Kubios implementation of the algorithm proposed by Lipponen and Tarvainen~\cite{lipponen}. Within each 30-second window, the intervals between consecutive corrected R peaks (RR intervals) were used to calculate two cardiac timing features: heart rate and the natural logarithm of the root mean square of successive RR interval differences (log-RMSSD). Heart rate, expressed in beats per minute, was calculated as 60 divided by the mean RR interval in seconds. RMSSD measures successive differences between RR intervals and is a commonly used time-domain measure of heart rate variability~\cite{laborde2017}. In this study, log-RMSSD was used as a short-window estimate of beat-to-beat variability. To account for differences in baseline cardiac activity across participants, each timing feature was scaled relative to the participant's five-minute baseline reference. The baseline median of the corresponding feature was subtracted from its window-level value, and the difference was divided by 1.4826 times the median absolute deviation of the reference feature values. A positive scaled heart rate therefore indicated a heart rate above the participant's baseline median.
+
+\subsection{Feature Comparison and Model Selection}
+
+To examine the contribution of different feature sets under the same classifier settings, a separate logistic regression model was fitted for each participant using all 32 calibration windows. The inverse regularization parameter $C$ was fixed at 1, and the classification threshold was set to 0.50. A separate model selection procedure used the first five calibration windows from each condition for training (seconds 0--70) and the last five for validation (seconds 110--180). The 40-second gap prevented the training and validation windows from sharing raw ECG samples. Forward--backward filtering and R-peak correction were performed on the continuous recording before window extraction. In contrast, the classifier's feature scaler was fitted only on the training windows used at each stage. This classifier-level scaling was separate from the participant-specific baseline normalization described earlier. The grid search compared different feature sets, seven classifier configurations, and five classification thresholds (0.30, 0.40, 0.50, 0.60, and 0.70). For logistic regression, the parameter $C$ was selected from $\{0.1,1,10\}$. For the support vector machine (SVM) with a radial basis function kernel, the following combinations of $(C,\gamma)$ were considered: $(1,0.1)$, $(1,\mathrm{scale})$, and $(10,\mathrm{scale})$, where the \texttt{scale} setting determines $\gamma$ based on the number of input features and their variance. The decision tree had a maximum depth of two and a minimum of two training windows per leaf. The configuration with the highest mean validation F1 score across participants was selected, with balanced accuracy and AUROC used to resolve ties. Following model selection, a separate classifier was refitted for each participant using all 32 calibration windows, including the six intermediate windows from each condition. The stress-class F1 score was used as the primary evaluation metric. Balanced accuracy (BA), area under the receiver operating characteristic curve (AUROC), and Matthews correlation coefficient (MCC) were also reported. For WESAD, each metric was calculated separately for each participant, and the resulting scores were averaged across all 15 participants.
+
+ \section{Experiments, Results and Discussion}
+
+\subsection{Contribution of Personalized ECG Motifs}
+
+For each feature set, we fitted a separate logistic regression model for each participant using their calibration windows, with $C=1$ and a decision threshold of 0.50. All models were evaluated on the same 577 test windows. The always-stress baseline classified every test window as stress.
+
+\begin{table}[H]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Fixed-setting WESAD test results across 15 participants.
+Timing denotes heart rate and log-RMSSD. F1 refers to the stress
+class. Results are reported as mean and sample standard deviation
+across participants.}
+\label{tab:features}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Input & F1 & AUROC & BA & MCC \\
+\midrule
+Always stress
+& $.580\pm.015$ & $.500\pm.000$ & $.500\pm.000$ & $.000\pm.000$ \\
+Heart rate
+& $.782\pm.242$ & $.894\pm.161$ & $.838\pm.175$ & $.699\pm.330$ \\
+Timing
+& $.880\pm.116$ & $.966\pm.047$ & $.902\pm.092$ & $.819\pm.168$ \\
+Sliding motifs
+& $.714\pm.282$ & $.771\pm.294$ & $.763\pm.227$ & $.527\pm.454$ \\
+Sliding motifs + timing
+& $.907\pm.142$ & $.964\pm.081$ & $.924\pm.117$ & $.858\pm.222$ \\
+Beat-aligned motifs
+& $.854\pm.241$ & $.911\pm.167$ & $.879\pm.193$ & $.759\pm.387$ \\
+Beat-aligned motifs + timing
+& $.910\pm.129$ & $.979\pm.034$ & $.927\pm.102$ & $.866\pm.183$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Heart rate and log-RMSSD alone achieved a mean F1 of 0.880. Adding sliding-motif distance increased it to 0.907, with improvements for eight participants, decreases for three, and no change for four. The paired 95\% bootstrap confidence interval for the mean gain was $[-0.025,0.077]$. Although mean F1, BA, and MCC increased, AUROC decreased slightly from 0.966 to 0.964. Beat-aligned motifs alone achieved an F1 of 0.854 and AUROC of 0.911, compared with 0.714 and 0.771 for sliding motifs. Timing features alone performed better on both measures. Across participants, the mean absolute Pearson correlation with heart rate was 0.737 for beat-aligned distance and 0.583 for sliding-motif distance. This suggests that motif distances remain associated with cardiac timing even after R-peak alignment. At higher heart rates, changes in T-wave timing and the possible inclusion of the following P wave may affect waveform comparisons. Adding beat-aligned motif distances to timing features increased mean AUROC from 0.966 to 0.979 and mean F1 by 0.0296. The paired 95\% bootstrap confidence intervals were $[-0.0007,0.0303]$ for AUROC and $[-0.0068,0.0776]$ for F1. Since these intervals include zero, the average benefit of adding motifs remains uncertain. Nevertheless, the participant-level results suggest that motifs may provide complementary information for some individuals.
+
+
+\subsection{Model Selection and Classification Performance}
+
+
+During model selection, each window's motif-distance series was padded at the end before smoothing and averaging. Logistic regression ($C=10$, threshold 0.30) using nearest-motif distance, distance to the mean motif waveform, heart rate, and log-RMSSD tied for the highest mean validation F1 and was selected based on its higher validation AUROC. The mean test F1 was 0.9235. For comparison with Table~\ref{tab:features}, we retained the selected settings and refitted each participant's classifier on all 32 calibration windows, computing motif features only where a complete segment fitted within the window. Mean test F1 was 0.9275, BA 0.9394, AUROC 0.9642, and MCC 0.8823. The classifier correctly identified 320 baseline and 222 stress windows, with 21 false alarms and 14 missed stress windows, yielding 93.9\% pooled accuracy and 91.4\% pooled stress precision. The higher F1 reflects changes in both the feature set and classifier settings and cannot be attributed solely to motif features. We report these results as a secondary analysis because the WESAD test recordings had already been examined during development.
+
+\subsection{Sensitivity to Reference ECG Noise}
+
+Noise in the reference ECG can affect subsequent motif comparisons. Baseline wander, muscle artifact, and electrode motion from the MIT-BIH Noise Stress Test Database~\cite{nstdb,moody1984}, available through PhysioNet~\cite{pollard}, were added to the reference at signal-to-noise ratios (SNRs) of 20, 10, and 0 dB. At 0 dB, the signal and added noise had equal power. Motifs were extracted at the positions identified in the clean baseline, and no artificial noise was added to calibration or test ECG. This experiment therefore assessed motif sensitivity to reference contamination rather than the robustness of motif discovery itself. The spectral quality checks considered the proportion of 5--40 Hz power within the 5--15 Hz band, low-frequency power, and kurtosis~\cite{zhao2018}. A beat-quality check adapted from Orphanidou et al.~\cite{orphanidou2015} evaluated ten-second intervals using heart rate (40--180 beats/min), maximum RR interval (under three seconds), longest-to-shortest RR ratio (under 2.2), and beat-template correlation. The main correlation threshold was 0.66, with additional thresholds of 0.55 and 0.80. These checks were used to guide reference filtering, alternative reference selection, and fallback to timing features.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Stress-class F1 under reference noise using the
+fixed sliding-motif and timing model from
+Table~\ref{tab:features}. Noisy scores were averaged
+across artifact types for each participant before
+computing the mean and sample standard deviation.}
+\label{tab:noise}
+\begin{tabular}{lc}
+\toprule
+Reference & Mean F1 $\pm$ SD \\
+\midrule
+Clean & $0.9068\pm0.1421$ \\
+20 dB & $0.9143\pm0.1190$ \\
+10 dB & $0.8965\pm0.1277$ \\
+0 dB  & $0.8151\pm0.1887$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Mean F1 remained close to the clean-reference result at 20 and 10 dB but decreased from 0.9068 to 0.8151 at 0 dB. Using the four-feature model from Section~III.B ($C=10$, threshold 0.30), we also examined additional reference filtering. At 0 dB, mean F1 across the three artifact types was 0.8558 without additional filtering, 0.8467 when every reference was filtered, and 0.8475 and 0.8470 when filtering was triggered by the spectral and beat-quality checks, respectively. Filtering every reference reduced motif waveform RMSE from 0.6772 to 0.5955 but slightly reduced F1, indicating that lower waveform error does not necessarily improve classification. Using the same four-feature model, spectral selection increased mean F1 from 0.9157 for the first candidate to 0.9231, while beat-quality selection achieved 0.9181. When all four segments were contaminated, the spectral and beat-quality checks identified at least one acceptable reference in only 2.2\% and 8.9\% of participant-artifact cases, respectively. For the retained-window analysis, participant-specific logistic regression ($C=1$, threshold 0.50) used nearest-motif distance, heart rate, and log-RMSSD. Computing and smoothing motif distances over longer ECG spans produced a mean F1 of 0.9088 on all 577 test windows, compared with 0.9068 when distances were calculated separately within each window. A 30-second window was retained if at least two of its three ten-second intervals passed the beat-quality check. Increasing the correlation threshold from 0.66 to 0.80 reduced coverage from 577 to 569 windows, seven of the eight excluded windows belonging to the stress condition. Mean F1 on retained windows was 0.9088 and 0.9086, respectively, indicating no improvement from the stricter threshold. Using the same classifier settings, features, and longer-segment distance calculation, replacing the baseline motif reference with a meditation reference increased mean F1 from 0.9088 to 0.9184. Three participants improved, three declined, and nine remained unchanged. With 0 dB electrode-motion noise added only to the motif reference, mean F1 was 0.7883 without fallback. The quality check switched all 15 participants to the timing-only model, achieving a mean F1 of 0.8801. This suggests that excluding unreliable motif features may be beneficial when timing features remain unaffected by reference contamination.
+
+\subsection{Cross-Dataset Generalizability}
+
+The first five minutes of each SWELL-KW participant's aligned neutral-work recording were used as the personal ECG reference and excluded from evaluation. Unlike the participant-specific WESAD analysis, labeled stressor windows from the target participant were not used for model fitting. Two evaluation protocols were considered. First, the feature scaler and logistic regression coefficients fitted on pooled WESAD calibration windows were kept fixed, with a decision threshold of 0.50. Second, a leave-one-subject-out evaluation was performed within SWELL-KW, fitting the classifier and scaler using the other participants. Before transfer, the pooled WESAD classifier using motif distance and both timing features achieved F1 of 0.766 and AUROC of 0.937 on WESAD.
+
+\begin{table}[H]
+\centering
+\small
+\setlength{\tabcolsep}{3.2pt}
+\caption{Neutral work versus time pressure in SWELL-KW.
+Scores are averaged across 22 participants. Timing
+denotes heart rate and log-RMSSD.}
+\label{tab:swell}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrrrr}
+\toprule
+Training data and features & F1 & BA & AUROC & MCC \\
+\midrule
+WESAD, nearest motif + timing & .265 & .549 & .428 & .082 \\
+SWELL, timing & .347 & .599 & .715 & .247 \\
+SWELL, nearest motif + timing & .352 & .596 & .718 & .238 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+As shown in Table~\ref{tab:swell}, the combined model achieved a mean AUROC of 0.428 when transferred from WESAD and 0.718 when trained on other SWELL-KW participants. Adding motif distance to the SWELL-trained timing model increased F1 by 0.005 and AUROC by 0.003, while BA and MCC decreased slightly. For neutral work versus interruptions, the transferred model achieved F1 of 0.159 and AUROC of 0.345. Training on other SWELL-KW participants increased these values to 0.546 and 0.706, respectively. The transferred model's mean AUROC was below 0.50 for both stressors, indicating a tendency to rank neutral-work windows as more stress-like than stressor windows. One possible explanation is that SWELL-KW's neutral condition already involved active office work, while its stressors may produce different cardiac responses from those in WESAD. Differences in recording conditions may also contribute. Since a WESAD-trained timing-only model was not evaluated during transfer, the poor performance cannot be attributed specifically to motif features.
+
+
+
+\subsection{Exploratory FLUSS Analysis}
+
+As an additional exploratory experiment, we examined whether changes in recurring ECG patterns corresponded to annotated stress transitions. Each recording span extended from baseline onset to the end of the first labeled meditation after stress. For each ECG segment, the Matrix Profile index identifies the starting position of its closest eligible match. FLUSS connects these positions with arcs and counts how many arcs cross each point in the recording. A low value in the corrected arc curve indicates a potential change in recurring signal patterns. The two-sided and forward-only variants each identified one candidate change point at the minimum of the corresponding corrected arc curve, excluding 90 seconds at either end. We compared these change points with a single change in mean heart rate fitted on a five-second grid and a fixed change point at three quarters of the recording span. A transition was considered correctly identified if the estimated change point fell between the end of the last labeled control activity and stress onset.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{S13_FLUSS.pdf}
+\caption{FLUSS analysis for S13 on the recording extended
+through post-stress meditation. The upper panel shows a
+sample of two-sided ECG matches, and the lower panel shows
+the corresponding corrected arc curves. The shaded region
+marks the unlabeled transition, the dotted line indicates
+stress onset, and the dashed lines indicate the estimated
+change points.}
+\label{fig:fluss}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Transition hits and mean absolute error relative
+to annotated stress onset on the extended WESAD recordings.}
+\label{tab:fluss}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Method & Hits & Error (s) \\
+\midrule
+Two-sided FLUSS       & 10/15 & 891.9 \\
+Forward-only FLUSS    &  7/15 & 1115.8 \\
+Heart-rate change     & 10/15 & 567.6 \\
+Three-quarters rule   &  0/15 & 984.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two-sided FLUSS and the heart-rate baseline identified the transition interval in ten recordings each, although the heart-rate change points were closer to annotated stress onset on average. For S13, both FLUSS change points occurred after stress onset (Fig.~\ref{fig:fluss}). The three-quarters rule missed the transition in all recordings. These exploratory results suggest that changes in recurring ECG patterns do not necessarily coincide with stress onset. As the complete recording was used, this analysis represents retrospective segmentation rather than real-time stress detection.
+
+\subsection{Interpretation of Motif-Based Features}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{s2-stacked.png}
+\caption{Held-out 1.5-second ECG snippets and their baseline
+motif matches for S2, with distances of 0.70 (baseline) and
+1.00 (stress). Each panel shows a single comparison; the
+classifier uses distances aggregated over 30-second windows.}
+\label{fig:s2}
+\end{figure}
+
+For S2, the held-out baseline snippet closely matches the motif
+around both R peaks (Fig.~\ref{fig:s2}). In the stress example,
+the second R peaks nearly coincide, while the first peaks are
+offset. This difference in beat spacing illustrates how cardiac
+timing can influence sliding-motif distances.
+
+Pearson correlations between sliding-motif distance and heart
+rate were calculated separately for each participant using the
+held-out windows. The absolute correlations averaged 0.583
+across participants (SD 0.298, range 0.033--0.924), indicating
+that the strength of this relationship varied considerably
+among individuals.
+
+S8 illustrates a limitation of assuming that stress ECG always
+differs more from baseline motifs. For this participant, ECG
+recorded during stress resembled the baseline motifs more
+closely than the remaining baseline ECG did. Reversing the
+distance-based decision rule increased the sample-level F1
+from 0.047 to 0.850 for S8, while the mean gain across the
+other 14 participants was 0.003. This observation highlights
+the importance of participant-specific calibration rather
+than assuming a common direction of motif-distance changes
+during stress.
+
+
+\section{Conclusion and Future Work}
+
+Heart rate and log-RMSSD accounted for much of the predictive
+performance observed in WESAD, achieving a mean stress F1 of
+0.880. Adding sliding-motif distance increased mean F1 to
+0.907, with improvements for eight participants, decreases
+for three, and no change for four. Adding beat-aligned motifs
+increased mean AUROC from 0.966 to 0.979. However, the paired
+confidence intervals for these gains included zero, leaving
+the average benefit of personalized motifs uncertain.
+Differences in segment length and aggregation also prevented
+us from isolating the effect of R-peak alignment.
+
+Severe contamination of the motif reference at 0 dB reduced
+mean F1 from 0.9068 to 0.8151. Signal quality checks were more
+useful when a cleaner reference was available. In the
+electrode-motion experiment, falling back to timing features
+increased mean F1 from 0.7883 to 0.8801, although the added
+noise affected only the motif reference.
+
+Transfer from WESAD to SWELL-KW was poor, with a mean AUROC
+of 0.428 for the time-pressure task. Training on other
+SWELL-KW participants increased AUROC to 0.718, while adding
+motif distance to the SWELL-trained timing model improved
+AUROC by only 0.003. Differences in experimental conditions
+and calibration protocols limit direct comparisons between
+the two datasets.
+
+In the exploratory segmentation analysis, two-sided FLUSS
+and the heart-rate change-point method identified the
+transition interval in 10 of 15 recordings, although the
+latter was closer to annotated stress onset on average.
+
+Overall, personalized ECG motifs may provide complementary
+information for some individuals, but their benefit over
+conventional cardiac timing features was limited and varied
+across participants. The WESAD evaluation was retrospective,
+and the test recordings were examined during development.
+Future work should evaluate the method on recordings from
+a separate session, using motifs, preprocessing parameters,
+classifier settings, and decision thresholds fixed in advance.
+This would help determine whether the observed benefits
+of personalized motifs persist across recording sessions.
+
+
+\section*{Conflict of Interest} The authors declare no conflict of interest.
+
+
+\begin{thebibliography}{99}
+\bibitem{balyan2026} Z. Balyan and S. Kumar, \textquotedblleft Interpretable Stress Detection from ECG Signals Using Motif-Based Anomaly Analysis,\textquotedblright\ arXiv preprint arXiv:2609.22179, 2026. [Online]. Available: \url{https://arxiv.org/abs/2609.22179}
+\bibitem{schmidt2018} P. Schmidt, A. Reiss, R. Duerichen, C. Marberger, and K. Van Laerhoven, \textquotedblleft Introducing WESAD, a multimodal dataset for wearable stress and affect detection,\textquotedblright\ in \emph{Proc. Int. Conf. Multimodal Interaction}, 2018, pp. 400--408, doi: \href{https://doi.org/10.1145/3242969.3242985}{10.1145/3242969.3242985}.
+\bibitem{koldijk2018} S. Koldijk, M. A. Neerincx, and W. Kraaij, ``Detecting work stress in offices by combining unobtrusive sensors,'' \emph{IEEE Trans. Affect. Comput.}, vol. 9, no. 2, pp. 227--239, 2018, doi: \href{https://doi.org/10.1109/TAFFC.2016.2610975}{10.1109/TAFFC.2016.2610975}.
+\bibitem{prajod2022} P. Prajod and E. Andr\'e, ``On the generalizability of ECG-based stress detection models,'' in \emph{Proc. 21st IEEE International Conference on Machine Learning and Applications}, 2022, pp. 549--554, doi: \href{https://doi.org/10.1109/ICMLA55696.2022.00090}{10.1109/ICMLA55696.2022.00090}.
+\bibitem{gharghabi2017} S. Gharghabi, Y. Ding, C.-C. M. Yeh, K. Kamgar, L. Ulanova, and E. Keogh, \textquotedblleft Matrix Profile VIII: Domain Agnostic Online Semantic Segmentation at Superhuman Performance Levels,\textquotedblright\ in \emph{Proc. IEEE Int. Conf. Data Mining}, 2017, pp. 117--126, doi: \href{https://doi.org/10.1109/ICDM.2017.21}{10.1109/ICDM.2017.21}.
+\bibitem{koldijk2014} S. Koldijk, M. Sappelli, S. Verberne, M. A. Neerincx, and W. Kraaij, ``The SWELL Knowledge Work Dataset for Stress and User Modeling Research,'' in \emph{Proc. 16th International Conference on Multimodal Interaction}, 2014, pp. 291--298, doi: \href{https://doi.org/10.1145/2663204.2663257}{10.1145/2663204.2663257}.
+\bibitem{yeh2016} C.-C. M. Yeh \emph{et al.}, \textquotedblleft Matrix profile I: All pairs similarity joins for time series: A unifying view that includes motifs, discords and shapelets,\textquotedblright\ in \emph{Proc. IEEE Int. Conf. Data Mining}, 2016, pp. 1317--1322, doi: \href{https://doi.org/10.1109/ICDM.2016.0179}{10.1109/ICDM.2016.0179}.
+\bibitem{neurokit} D. Makowski \emph{et al.}, \textquotedblleft NeuroKit2: A Python toolbox for neurophysiological signal processing,\textquotedblright\ Behav. Res. Methods, vol. 53, pp. 1689--1696, 2021, doi: \href{https://doi.org/10.3758/s13428-020-01516-y}{10.3758/s13428-020-01516-y}.
+\bibitem{lipponen} J. A. Lipponen and M. P. Tarvainen, \textquotedblleft A robust algorithm for heart rate variability time series artefact correction using novel beat classification,\textquotedblright\ J. Med. Eng. Technol., vol. 43, no. 3, pp. 173--181, 2019, doi: \href{https://doi.org/10.1080/03091902.2019.1640306}{10.1080/03091902.2019.1640306}.
+\bibitem{laborde2017} S. Laborde, E. Mosley, and J. F. Thayer, ``Heart rate variability and cardiac vagal tone in psychophysiological research---recommendations for experiment planning, data analysis, and data reporting,'' \emph{Front. Psychol.}, vol. 8, art. 213, 2017, doi: \href{https://doi.org/10.3389/fpsyg.2017.00213}{10.3389/fpsyg.2017.00213}.
+\bibitem{nstdb} G. Moody and R. Mark, \emph{MIT-BIH Noise Stress Test Database}, version 1.0.0, PhysioNet, 1999, doi: \href{https://doi.org/10.13026/C2HS3T}{10.13026/C2HS3T}.
+\bibitem{moody1984} G. B. Moody, W. E. Muldrow, and R. G. Mark, \textquotedblleft A noise stress test for arrhythmia detectors,\textquotedblright\ Computers in Cardiology, vol. 11, pp. 381--384, 1984.
+\bibitem{pollard} T. Pollard \emph{et al.}, \textquotedblleft PhysioNet as a global platform for biomedical research,\textquotedblright\ Nature Health, vol. 1, pp. 792--795, 2026, doi: \href{https://doi.org/10.1038/s44360-026-00096-z}{10.1038/s44360-026-00096-z}.
+\bibitem{zhao2018} Z. Zhao and Y. Zhang, \textquotedblleft SQI quality evaluation mechanism of single-lead ECG signal based on simple heuristic fusion and fuzzy comprehensive evaluation,\textquotedblright\ \emph{Front. Physiol.}, vol. 9, art. 727, 2018, doi: \href{https://doi.org/10.3389/fphys.2018.00727}{10.3389/fphys.2018.00727}.
+\bibitem{orphanidou2015} C. Orphanidou \emph{et al.}, \textquotedblleft Signal quality indices for the electrocardiogram and photoplethysmogram: Derivation and applications to wireless monitoring,\textquotedblright\ \emph{IEEE J. Biomed. Health Inform.}, vol. 19, no. 3, pp. 832--838, 2015, doi: \href{https://doi.org/10.1109/JBHI.2014.2338351}{10.1109/JBHI.2014.2338351}.
+\end{thebibliography}
+\end{document}

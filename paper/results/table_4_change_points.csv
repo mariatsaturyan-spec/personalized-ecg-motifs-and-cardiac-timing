@@ -1,0 +1,5 @@
+Method,Cuts_in_transition,Participants,Mean_abs_error_s
+Two-sided FLUSS,10,15,891.9095238095238
+Forward-only FLUSS,7,15,1115.7697142857144
+"Heart rate, one mean change",10,15,567.5999047619048
+Three quarters of span,0,15,983.9833571428571
